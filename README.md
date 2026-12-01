@@ -99,3 +99,7 @@ API.
 This software is released under the GPL-3.0 license.
 
 **In addition, any downstream projects not affiliated with `MetaCubeX` shall not contain the word `mihomo` in their names.**
+
+## Ninja compatibility branch
+
+See [NINJA.md](NINJA.md) for build, configuration, protocol scope and validation limits.

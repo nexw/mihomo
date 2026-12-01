@@ -26,3 +26,14 @@ test/config/cache*
 /output
 .vscode/
 .fleet/
+# Private Ninja runtime and local artifacts
+.run/
+.build/
+.cache/
+private/
+runtime/
+subscription.url
+controller-secret
+__pycache__/
+*.pcap
+*.pcapng
