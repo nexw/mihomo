@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/metacubex/mihomo/common/ninjaconfig"
 	"runtime"
 	"strings"
 	"sync"
@@ -381,6 +382,10 @@ func NewProxiesParser(pdName string, tunnel C.Tunnel, filter string, excludeFilt
 			return nil, fmt.Errorf("decrypt config error: %w", err)
 		}
 
+		buf, err = ninjaconfig.Normalize(buf)
+		if err != nil {
+			return nil, err
+		}
 		if err := yaml.Unmarshal(buf, schema); err != nil {
 			proxies, err1 := convert.ConvertsV2Ray(buf)
 			if err1 != nil {

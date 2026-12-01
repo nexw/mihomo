@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"github.com/metacubex/mihomo/common/ninjaconfig"
 	"net"
 	"net/netip"
 	"net/url"
@@ -614,6 +615,10 @@ func UnmarshalRawConfig(buf []byte) (*RawConfig, error) {
 		return nil, fmt.Errorf("decrypt config error: %w", err)
 	}
 
+	buf, err = ninjaconfig.Normalize(buf)
+	if err != nil {
+		return nil, err
+	}
 	if err := yaml.Unmarshal(buf, rawCfg); err != nil {
 		return nil, err
 	}
