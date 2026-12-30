@@ -1,0 +1,29 @@
+# Local acceptance client. Use ./manage.sh init to fill the template.
+mode: rule
+log-level: info
+allow-lan: false
+mixed-port: $socks_port
+proxies:
+  - name: self-hosted
+    type: ninja
+    ninja-plain: true
+    server: 127.0.0.1
+    port: $ninja_port
+    method: aes-128-gcm
+    password: "$user"
+    node-password: "$node"
+    tls: true
+    servername: localhost
+    skip-cert-verify: false
+    network: ws
+    ws-opts:
+      path: /ninja
+      headers:
+        Host: localhost
+    pass: true
+    pass-opts:
+      method: aes-128-gcm
+      password: "$outer"
+    udp: true
+rules:
+  - MATCH,self-hosted

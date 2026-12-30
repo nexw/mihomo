@@ -1,0 +1,19 @@
+# Local acceptance server. Use ./manage.sh init to fill the template.
+mode: rule
+log-level: info
+listeners:
+  - name: ninja-in
+    type: ninja
+    listen: 127.0.0.1
+    port: $ninja_port
+    certificate: server.crt
+    private-key: server.key
+    ws-path: /ninja
+    max-connections: 512
+    udp: true
+    password: "$user"
+    node-password: "$node"
+    pass-password: "$outer"
+rules:
+  - AND,((IN-TYPE,NINJA),(IP-CIDR,127.0.0.1/32)),DIRECT
+  - MATCH,REJECT

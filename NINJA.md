@@ -1,6 +1,6 @@
 # Mihomo Ninja compatibility fork
 
-A source-buildable Mihomo fork with a separate Ninja outbound and document-scoped subscription normalization. Based on upstream v1.19.32 (`88dcbf7f1614a67c3b36b848ee3592dfa92ada36`); this is an independent compatibility implementation, not an official service-provider release.
+A source-buildable Mihomo fork with a Ninja inbound, a Ninja outbound and document-scoped subscription normalization. Based on upstream v1.19.32 (`88dcbf7f1614a67c3b36b848ee3592dfa92ada36`); this is an independent compatibility implementation, not an official service-provider release.
 
 ## Build
 
@@ -12,6 +12,10 @@ sh scripts/build-ninja.sh
 ```
 
 For another target, set GOOS/GOARCH and CGO_ENABLED=0 before running the script. `with_gvisor` is enabled. macOS signing and actual platform integration must be performed and verified on a Mac.
+
+## Self-hosted listener
+
+Run `sh scripts/build-ninja-server.sh` for a Linux amd64 v1 archive containing the binary, local config templates, process manager and offline TCP/UDP test. See the [listener guide](docs/ninja-server.md) and [Chinese quick start](scripts/ninja-server/README.zh-CN.md).
 
 ## Tests
 
