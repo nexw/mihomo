@@ -44,6 +44,7 @@ const (
 	TRUSTTUNNEL
 	SHADOWQUIC
 	INNER
+	NINJA
 )
 
 type AddrType byte
@@ -126,6 +127,8 @@ func (t Type) String() string {
 		return "ShadowQuic"
 	case INNER:
 		return "Inner"
+	case NINJA:
+		return "Ninja"
 	default:
 		return "Unknown"
 	}
@@ -176,6 +179,8 @@ func ParseType(t string) (*Type, error) {
 		res = SHADOWQUIC
 	case "INNER":
 		res = INNER
+	case "NINJA":
+		res = NINJA
 	default:
 		return nil, fmt.Errorf("unknown type: %s", t)
 	}

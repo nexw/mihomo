@@ -100,6 +100,12 @@ func ParseListener(mapping map[string]any) (C.InboundListener, error) {
 			return nil, err
 		}
 		listener, err = IN.NewVless(vlessOption)
+	case "ninja":
+		options := &IN.NinjaOption{}
+		if err := decoder.Decode(mapping, options); err != nil {
+			return nil, err
+		}
+		listener, err = IN.NewNinja(options)
 	case "trojan":
 		trojanOption := &IN.TrojanOption{}
 		err = decoder.Decode(mapping, trojanOption)
