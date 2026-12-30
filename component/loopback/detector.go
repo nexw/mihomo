@@ -96,12 +96,16 @@ func (l *Detector) CheckPacketConn(metadata *C.Metadata) error {
 		return nil
 	}
 
-	isLocalIp, err := iface.IsLocalIp(connAddr.Addr())
-	if err != nil {
-		return err
-	}
-	if !isLocalIp && !connAddr.Addr().IsLoopback() {
-		return nil
+	// A loopback source is always local. Enumerating interfaces may require
+	// extra permissions, but the port check below applies in either case.
+	if !connAddr.Addr().IsLoopback() {
+		isLocalIP, err := iface.IsLocalIp(connAddr.Addr())
+		if err != nil {
+			return err
+		}
+		if !isLocalIP {
+			return nil
+		}
 	}
 
 	if _, ok := l.packetConnMap.Load(connAddr.Port()); ok {
