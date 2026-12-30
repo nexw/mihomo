@@ -7,13 +7,12 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/rand"
+	"crypto/subtle"
 	"encoding/binary"
 	"errors"
 	"github.com/metacubex/blake3"
 	"io"
 	"net"
-	"time"
 )
 
 func psk(password string) []byte {
@@ -43,15 +42,16 @@ func advance(n *[12]byte) {
 }
 
 type Request struct {
-	r       io.Reader
-	a       cipher.AEAD
-	n       [12]byte
-	b       []byte
-	err     error
-	Host    string
-	Port    uint16
-	Salt    [16]byte
-	Command byte
+	r         io.Reader
+	a         cipher.AEAD
+	n         [12]byte
+	b         []byte
+	err       error
+	Host      string
+	Port      uint16
+	Salt      [16]byte
+	Command   byte
+	Timestamp int64 // authenticated Unix milliseconds; checked by the listener
 }
 
 func NewRequest(r io.Reader, userPassword, nodePassword string) (*Request, error) {
@@ -74,7 +74,7 @@ func NewRequest(r io.Reader, userPassword, nodePassword string) (*Request, error
 	var id [16]byte
 	block.Decrypt(id[:], auth[:])
 	sum := blake3.Sum512(user)
-	if !bytes.Equal(id[:], sum[:16]) {
+	if subtle.ConstantTimeCompare(id[:], sum[:16]) != 1 {
 		return nil, errors.New("core identity mismatch")
 	}
 	d.a, e = makeAEAD(subkey(user, d.Salt[:]))
@@ -89,6 +89,7 @@ func NewRequest(r io.Reader, userPassword, nodePassword string) (*Request, error
 		return nil, errors.New("unsupported core request version/command")
 	}
 	d.Command = h[1]
+	d.Timestamp = int64(binary.BigEndian.Uint64(h[2:10]))
 	body, e := d.open(int(binary.BigEndian.Uint16(h[10:])))
 	if e != nil {
 		return nil, e
@@ -164,73 +165,55 @@ func (d *Request) Read(p []byte) (int, error) {
 		return 0, d.err
 	}
 	for len(d.b) == 0 {
-		h, e := d.open(4)
-		if e != nil {
-			d.err = e
-			return 0, e
+		if err := d.next(); err != nil {
+			d.err = err
+			return 0, err
 		}
-		n := int(binary.BigEndian.Uint16(h[:2]))
-		pad := int(binary.BigEndian.Uint16(h[2:]))
-		if pad > n {
-			d.err = errors.New("core padding exceeds chunk")
-			return 0, d.err
-		}
-		b, e := d.open(n)
-		if e != nil {
-			d.err = e
-			return 0, e
-		}
-		d.b = b[:n-pad]
 	}
 	n := copy(p, d.b)
 	d.b = d.b[n:]
 	return n, nil
 }
 
-// WriteResponse emits the observed client-facing response direction. Metadata
-// fields outside lengths are experimental and are not validated by a real server.
-func WriteResponse(w io.Writer, password string, requestSalt [16]byte, data []byte) error {
-	var salt [16]byte
-	if _, e := io.ReadFull(rand.Reader, salt[:]); e != nil {
-		return e
+func (d *Request) next() error {
+	h, err := d.open(4)
+	if err != nil {
+		return err
 	}
-	a, e := makeAEAD(subkey(psk(password), salt[:]))
-	if e != nil {
-		return e
+	n := int(binary.BigEndian.Uint16(h[:2]))
+	pad := int(binary.BigEndian.Uint16(h[2:]))
+	if pad > n {
+		return errors.New("core padding exceeds chunk")
 	}
-	if e = writeAll(w, salt[:]); e != nil {
-		return e
+	b, err := d.open(n)
+	if err != nil {
+		return err
 	}
-	var nonce [12]byte
-	first := true
-	for len(data) > 0 || first {
-		n := len(data)
-		if n > 60000 {
-			n = 60000
-		}
-		var header []byte
-		if first {
-			header = make([]byte, 29)
-			header[0] = 1
-			binary.BigEndian.PutUint64(header[1:9], uint64(time.Now().UnixMilli()))
-			copy(header[9:25], requestSalt[:])
-			binary.BigEndian.PutUint16(header[25:27], uint16(n))
-		} else {
-			header = make([]byte, 4)
-			binary.BigEndian.PutUint16(header[:2], uint16(n))
-		}
-		b := a.Seal(nil, nonce[:], header, nil)
-		advance(&nonce)
-		b = append(b, a.Seal(nil, nonce[:], data[:n], nil)...)
-		advance(&nonce)
-		if e = writeAll(w, b); e != nil {
-			return e
-		}
-		data = data[n:]
-		first = false
-	}
+	d.b = b[:n-pad]
 	return nil
 }
+
+// ReadPacket returns one complete UDP payload, including an empty datagram.
+// Use it instead of Read for command 2. The caller owns the returned bytes.
+func (d *Request) ReadPacket() ([]byte, error) {
+	if d.Command != 2 {
+		return nil, errors.New("not a UDP request")
+	}
+	if d.err != nil {
+		return nil, d.err
+	}
+	// NewRequest leaves a non-nil slice even for an empty first datagram.
+	if d.b == nil {
+		if err := d.next(); err != nil {
+			d.err = err
+			return nil, err
+		}
+	}
+	packet := d.b
+	d.b = nil
+	return packet, nil
+}
+
 func writeAll(w io.Writer, b []byte) error {
 	for len(b) > 0 {
 		n, e := w.Write(b)

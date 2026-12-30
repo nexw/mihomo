@@ -65,6 +65,13 @@ func (e *RequestWriter) seal(header, body []byte) ([]byte, error) {
 	advance(&s.n)
 	return buf, nil
 }
+
+// NeedHandshake lets the tunnel flush a TCP destination even if the remote
+// application speaks first. For UDP an empty write would be a real packet.
+func (e *RequestWriter) NeedHandshake() bool {
+	return e.Command != 2 && !e.initialized && e.err == nil
+}
+
 func (e *RequestWriter) Write(data []byte) (written int, err error) {
 	if e.err != nil {
 		return 0, e.err

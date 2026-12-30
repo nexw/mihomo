@@ -106,6 +106,11 @@ type Conn struct {
 	readMu sync.Mutex
 }
 
+func (c *Conn) NeedHandshake() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.writer.NeedHandshake()
+}
 func (c *Conn) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
