@@ -1,4 +1,4 @@
-//go:build !with_low_memory
+//go:build !with_low_memory && !with_large_udp
 
 package pool
 
